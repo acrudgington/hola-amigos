@@ -23,23 +23,38 @@ const recognizerCtor = (): RecognizerCtor | undefined => {
 export const speech = {
   recogSupported: () => !!recognizerCtor(),
 
-  // Listen for one Spanish utterance. Returns the recogniser (call .abort() to cancel).
-  listen({ onResult, onError, onEnd }: { onResult?: (alts: string[]) => void; onError?: (e: string) => void; onEnd?: () => void }): Recognizer | null {
+  // Listen for one Spanish utterance. Call this straight from a tap: some
+  // browsers (Safari especially) only open the microphone during a user gesture.
+  // Returns the recogniser (call .abort() to cancel).
+  //
+  // Every call ends exactly once: onResult or onError, then onEnd. Some browsers
+  // never report back when the mic fails to open, so a watchdog gives up after
+  // `timeoutMs` with the error "timeout"; without it a game could wait forever.
+  listen({ onResult, onError, onEnd, timeoutMs = 9000 }: { onResult?: (alts: string[]) => void; onError?: (e: string) => void; onEnd?: () => void; timeoutMs?: number }): Recognizer | null {
     const SR = recognizerCtor();
-    if (!SR) { onError?.("unsupported"); return null; }
-    const r = new SR();
+    if (!SR) { onError?.("unsupported"); onEnd?.(); return null; }
+    let r: Recognizer;
+    try { r = new SR(); } catch { onError?.("unsupported"); onEnd?.(); return null; }
+    let settled = false, ended = false;
+    const end = () => { if (ended) return; ended = true; clearTimeout(watchdog); onEnd?.(); };
+    const fail = (e: string) => { if (settled) return; settled = true; onError?.(e); end(); };
+    const watchdog = setTimeout(() => { fail("timeout"); try { r.abort(); } catch { /* ignore */ } }, timeoutMs);
     r.lang = "es-ES";
     r.continuous = false;
     r.interimResults = false;
     r.maxAlternatives = 3;
     r.onresult = e => {
+      if (settled) return;
       const alts: string[] = [];
       for (let i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
+      settled = true;
       onResult?.(alts);
+      end();
     };
-    r.onerror = e => onError?.(e.error || "error");
-    r.onend = () => onEnd?.();
-    try { r.start(); } catch (err) { onError?.(err instanceof Error ? err.message : "error"); }
+    r.onerror = e => fail(e.error || "error");
+    // Ended without a word or an error: treat it as "didn't hear anything".
+    r.onend = () => fail("no-speech");
+    try { r.start(); } catch (err) { fail(err instanceof Error && /not.?allowed/i.test(err.message) ? "not-allowed" : "error"); }
     return r;
   },
 };

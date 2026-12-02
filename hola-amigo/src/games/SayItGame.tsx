@@ -6,7 +6,6 @@ import type { Word } from "../content/index.ts";
 import type { GameProps } from "./types.ts";
 import { Button, SpeakButton } from "../components/ui.tsx";
 import { Unsupported } from "./ChoiceGames.tsx";
-import { useLater } from "./hooks.ts";
 import { Art } from "../components/Art.tsx";
 
 type Outcome = "pass" | "close" | "fail";
@@ -20,17 +19,19 @@ const RESULTS: Record<Outcome, { emoji: string; title: string; color: string }> 
 export function SayItGame({ words, onDone, onWord }: GameProps & { words: Word[] }) {
   const [pool] = useState(() => shuffle(words.slice(0, 8)).slice(0, 6));
   const [idx, setIdx] = useState(0);
-  const [phase, setPhase] = useState<"idle" | "prompting" | "listening" | "result">("idle");
+  const [phase, setPhase] = useState<"idle" | "listening" | "result">("idle");
   const [heard, setHeard] = useState<string | null>(null);
   const [result, setResult] = useState<Outcome | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const score = useRef(0);
   const scored = useRef(false);
   const recog = useRef<Recognizer | null>(null);
-  const later = useLater();
-
+  const attempt = useRef(0);
+  
   // Stop the microphone if the child leaves mid-listen.
   useEffect(() => () => { try { recog.current?.abort(); } catch { /* ignore */ } }, []);
+  // Say each new word once, after any instructions that are playing.
+  useEffect(() => { const w = pool[idx]; if (w) voice.spanish(w.es, { mode: "queue" }); }, [idx, pool]);
 
   if (!speech.recogSupported()) {
     return <Unsupported emoji="🎤" title="Microphone game not available"
@@ -39,42 +40,47 @@ export function SayItGame({ words, onDone, onWord }: GameProps & { words: Word[]
   const word = pool[idx];
   if (!word) return null;
 
+  // Tapping the mic opens it straight away (it must happen inside the tap, or
+  // Safari won't allow it) and tapping again stops listening. The word itself
+  // is played when it appears, and with "Listen first".
   const listen = () => {
-    if (phase === "prompting" || phase === "listening") return;
+    if (phase === "listening") { stopListening(); return; }
     setHeard(null); setResult(null); setErr(null);
-    setPhase("prompting");
-    // Say the word first, then open the mic once the voice has finished
-    // (so the recogniser doesn't just hear the app talking).
-    let started = false;
-    const start = () => {
-      if (started) return;
-      started = true;
-      setPhase("listening");
-      recog.current = speech.listen({
-        onResult: alts => {
-          const best = alts.reduce((b, t) => { const s = similarity(t, word.es); return s > b.s ? { t, s } : b; }, { t: "", s: 0 });
-          const res = best.s >= 0.75 ? "pass" : best.s >= 0.55 ? "close" : "fail";
-          setHeard(best.t);
-          setResult(res);
-          setPhase("result");
-          const ok = res !== "fail";
-          // Only the first scored attempt counts, but retries are encouraged.
-          if (!scored.current) { scored.current = true; if (ok) score.current += 1; onWord?.(word.es, word.en, ok); }
-        },
-        onError: e => {
-          setPhase("idle");
-          if (e === "not-allowed" || e === "service-not-allowed") setErr("I need permission to use the microphone. Ask a grown-up to allow it!");
-          else if (e === "no-speech") setErr("I didn’t hear anything — try a bit louder!");
-          else if (e !== "aborted") setErr("Oops — let’s try that again!");
-        },
-        onEnd: () => setPhase(p => (p === "listening" ? "idle" : p)),
-      });
-    };
-    voice.spanish(word.es, { onEnd: () => later(start, 150) });
-    later(start, 2500); // fallback if the voice never reports finishing
+    voice.stop();   // the mic shouldn't hear the app talking
+    setPhase("listening");
+    const run = ++attempt.current;   // ignore late events from an earlier, cancelled try
+    recog.current = speech.listen({
+      onResult: alts => {
+        if (run !== attempt.current) return;
+        const best = alts.reduce((b, t) => { const s = similarity(t, word.es); return s > b.s ? { t, s } : b; }, { t: "", s: 0 });
+        const res = best.s >= 0.75 ? "pass" : best.s >= 0.55 ? "close" : "fail";
+        setHeard(best.t);
+        setResult(res);
+        setPhase("result");
+        const ok = res !== "fail";
+        // Only the first scored attempt counts, but retries are encouraged.
+        if (!scored.current) { scored.current = true; if (ok) score.current += 1; onWord?.(word.es, word.en, ok); }
+      },
+      onError: e => {
+        if (run !== attempt.current) return;
+        if (e === "not-allowed" || e === "service-not-allowed") setErr("I need permission to use the microphone. Ask a grown-up to allow it!");
+        else if (e === "no-speech" || e === "timeout") setErr("I didn’t hear anything. Tap the mic and try a bit louder!");
+        else if (e === "audio-capture") setErr("I can’t find a microphone. Ask a grown-up to check it!");
+        else if (e !== "aborted") setErr("Oops! Tap the mic to try again.");
+      },
+      onEnd: () => { if (run !== attempt.current) return; recog.current = null; setPhase(p => (p === "listening" ? "idle" : p)); },
+    });
+  };
+  const stopListening = () => {
+    attempt.current += 1;
+    try { recog.current?.abort(); } catch { /* ignore */ }
+    recog.current = null;
+    setPhase("idle");
   };
 
   const next = () => {
+    attempt.current += 1;
+    try { recog.current?.abort(); } catch { /* ignore */ }
     setHeard(null); setResult(null); setErr(null); setPhase("idle");
     scored.current = false;
     if (idx + 1 < pool.length) setIdx(idx + 1);
@@ -95,9 +101,9 @@ export function SayItGame({ words, onDone, onWord }: GameProps & { words: Word[]
 
     {!r && <>
       <button type="button" className={`mic-btn ${phase === "listening" ? "is-listening" : ""}`} onClick={listen}
-        aria-label={phase === "listening" ? "Listening" : "Tap and say the word"}>🎤</button>
+        aria-label={phase === "listening" ? "Listening. Tap to stop" : "Tap and say the word"} aria-pressed={phase === "listening"}>🎤</button>
       <p className="say-hint" style={{ marginTop: 14, color: phase === "listening" ? "var(--coral-d)" : undefined }}>
-        {phase === "prompting" ? "Listen…" : phase === "listening" ? <>Now you! Say “{word.es}”</> : "Tap the mic and say the word!"}
+        {phase === "listening" ? <>I’m listening… say “{word.es}”</> : "Tap the mic and say the word!"}
       </p>
     </>}
 

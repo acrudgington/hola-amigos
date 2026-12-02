@@ -353,3 +353,58 @@ test("grown-ups can open printable labels for home", async ({ page }) => {
   await expect(page.locator(".home-label")).toHaveCount(all - 15);
   await expect(page.getByRole("button", { name: `🖨️ Print ${all - 15} labels` })).toBeEnabled();
 });
+
+test("Say it: the mic never gets stuck, and tapping it again stops listening", async ({ page }) => {
+  // A stand-in microphone: "silent" never answers (as some phones do when the
+  // mic can't open), "hears" recognises "hola".
+  await page.addInitScript(() => {
+    const w = window as unknown as { __mic: string; webkitSpeechRecognition: unknown; SpeechRecognition: unknown; __starts: number };
+    w.__mic = "silent"; w.__starts = 0;
+    class Fake {
+      lang = ""; continuous = false; interimResults = false; maxAlternatives = 1;
+      onresult: ((e: unknown) => void) | null = null; onerror: ((e: unknown) => void) | null = null; onend: (() => void) | null = null;
+      start() { w.__starts += 1; if (w.__mic === "hears") setTimeout(() => { this.onresult?.({ results: [[{ transcript: "hola" }]] }); this.onend?.(); }, 300); }
+      abort() { setTimeout(() => { this.onerror?.({ error: "aborted" }); this.onend?.(); }, 10); }
+    }
+    w.SpeechRecognition = Fake; w.webkitSpeechRecognition = Fake;
+  });
+  await page.goto("/");
+  await page.getByRole("tab", { name: /Sign up/i }).click();
+  await page.getByLabel("Your name").fill("Sam");
+  await page.getByLabel("Email").fill(`sam+${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("secret123");
+  await page.getByRole("checkbox", { name: /parent or guardian/ }).check();
+  await page.getByRole("button", { name: /Create account/ }).click();
+  await page.getByRole("button", { name: /Add a child/ }).click();
+  await page.getByLabel("Child’s name").fill("Mia");
+  await page.getByRole("button", { name: "Add ✓" }).click();
+  await page.locator(".profile-tile").first().click();
+  await page.getByRole("button", { name: /new to Spanish/ }).click();
+  await expect(page.getByText(/Sol · study buddy/)).toBeVisible();
+  // Lesson 1 already played once, so its page (with single games) opens from the map.
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.startsWith("hola_progress_"))!;
+    const p = JSON.parse(localStorage.getItem(key)!);
+    localStorage.setItem(key, JSON.stringify({ ...p, stars: { 1: 1 }, placementOffered: true }));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /^Lesson 1:.*1 of 3 stars/ }).click();
+  await page.getByRole("button", { name: /Say It!/ }).click();
+
+  const mic = page.locator(".mic-btn");
+  await mic.click();
+  await expect(mic).toHaveAttribute("aria-pressed", "true");          // listening at once, inside the tap
+  await mic.click();                                                   // tap again: stop
+  await expect(mic).toHaveAttribute("aria-pressed", "false");
+  await mic.click();                                                   // and it still responds
+  await expect(mic).toHaveAttribute("aria-pressed", "true");
+  // The browser never answers: the game gives up by itself and the mic works again.
+  await expect(page.getByText(/didn’t hear anything/)).toBeVisible({ timeout: 15_000 });
+  await expect(mic).toHaveAttribute("aria-pressed", "false");
+  expect(await page.evaluate(() => (window as unknown as { __starts: number }).__starts)).toBe(2);
+
+  // Skip to the word "Hola" isn't guaranteed, so just check a heard answer is judged.
+  await page.evaluate(() => { (window as unknown as { __mic: string }).__mic = "hears"; });
+  await mic.click();
+  await expect(page.getByText(/I heard: “hola”/)).toBeVisible();
+});

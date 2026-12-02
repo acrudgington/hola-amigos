@@ -28,6 +28,7 @@ export function TalkGame({ conversation: c, onDone }: { conversation: Conversati
   const right = useRef(0);
   const mic = useRef(0);
   const recog = useRef<Recognizer | null>(null);
+  const attempt = useRef(0);
   const box = useRef<HTMLDivElement>(null);
   // The character's reply (or the model answer) is spoken a moment after an
   // answer; moving on cancels it so it can't talk over the next question.
@@ -80,18 +81,23 @@ export function TalkGame({ conversation: c, onDone }: { conversation: Conversati
   };
 
   const listen = () => {
+    // Tapping again while listening stops the mic.
+    if (phase === "listening") { attempt.current += 1; try { recog.current?.abort(); } catch { /* ignore */ } setPhase("answering"); return; }
     if (phase !== "answering") return;
     mic.current += 1;
+    voice.stop();   // the mic shouldn't hear the character talking
     setPhase("listening");
+    const run = ++attempt.current;   // ignore late events from an earlier, cancelled try
     recog.current = speech.listen({
       onResult: alts => {
+        if (run !== attempt.current) return;
         const v = judgeReply(alts, turn);
         setPhase("answering");
         if (v === "good" || v === "close") accept(alts[0] || turn.answer);
         else { setHint(turn.answer); miss(); }
       },
-      onError: () => { setPhase("answering"); setHint(turn.answer); },
-      onEnd: () => setPhase(p => (p === "listening" ? "answering" : p)),
+      onError: e => { if (run !== attempt.current) return; setPhase("answering"); if (e !== "aborted") setHint(turn.answer); },
+      onEnd: () => { if (run !== attempt.current) return; recog.current = null; setPhase(p => (p === "listening" ? "answering" : p)); },
     });
   };
   const tap = (o: string) => {
@@ -100,6 +106,8 @@ export function TalkGame({ conversation: c, onDone }: { conversation: Conversati
     if (o === turn.answer) accept(o); else miss();
   };
   const next = () => {
+    attempt.current += 1;
+    try { recog.current?.abort(); } catch { /* ignore */ }
     if (pending.current) { clearTimeout(pending.current); pending.current = null; }
     voice.stop();
     if (i + 1 < c.turns.length) setI(i + 1);
@@ -132,8 +140,8 @@ export function TalkGame({ conversation: c, onDone }: { conversation: Conversati
         <span>💡 You could say: <b lang="es">{hint}</b></span><SpeakButton text={hint} size={32} />
       </div>}
       {canListen && <div className="row row--center" style={{ marginBottom: 10 }}>
-        <Button variant={phase === "listening" ? "coral" : "luna"} size="lg" onClick={listen} disabled={phase !== "answering"}>
-          {phase === "listening" ? "👂 Listening…" : "🎤 Answer out loud"}
+        <Button variant={phase === "listening" ? "coral" : "luna"} size="lg" onClick={listen} disabled={phase !== "answering" && phase !== "listening"} aria-pressed={phase === "listening"}>
+          {phase === "listening" ? "👂 Listening… (tap to stop)" : "🎤 Answer out loud"}
         </Button>
       </div>}
       <div className="small muted text-center" style={{ marginBottom: 8 }}>{canListen ? "or tap an answer:" : "Tap the best answer:"}</div>
