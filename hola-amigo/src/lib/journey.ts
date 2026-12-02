@@ -55,7 +55,7 @@ export const ACTIVITIES: Record<ActivityType, ActivityMeta> = {
   dragmatch: { title: "Drag & Match", emoji: "👆", desc: "Drag words to pictures", color: "#5B6CF0" },
   oddone: { title: "Odd One Out", emoji: "🤔", desc: "Spot the stranger", color: "#FF922B" },
   quiz: { title: "Quiz", emoji: "🧠", desc: "Test yourself", color: "#FF7A45" },
-  sayit: { title: "Say It!", emoji: "🎤", desc: "Say the words aloud", color: "#FF5A6E" },
+  sayit: { title: "Say It!", emoji: "🎤", desc: "Say words, then whole sentences", color: "#FF5A6E" },
   talk: { title: "Let’s Talk!", emoji: "💬", desc: "Have a conversation", color: "#E2589B" },
   build: { title: "Sentences", emoji: "🔨", desc: "Build sentences", color: "#A06CF0" },
   wordorder: { title: "Word Order", emoji: "🧩", desc: "Unscramble the sentence", color: "#9A5BE0" },

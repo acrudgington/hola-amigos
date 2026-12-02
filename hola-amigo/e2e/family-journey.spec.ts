@@ -358,12 +358,12 @@ test("Say it: the mic never gets stuck, and tapping it again stops listening", a
   // A stand-in microphone: "silent" never answers (as some phones do when the
   // mic can't open), "hears" recognises "hola".
   await page.addInitScript(() => {
-    const w = window as unknown as { __mic: string; webkitSpeechRecognition: unknown; SpeechRecognition: unknown; __starts: number };
-    w.__mic = "silent"; w.__starts = 0;
+    const w = window as unknown as { __mic: string; __say: string; webkitSpeechRecognition: unknown; SpeechRecognition: unknown; __starts: number };
+    w.__mic = "silent"; w.__say = "hola"; w.__starts = 0;
     class Fake {
       lang = ""; continuous = false; interimResults = false; maxAlternatives = 1;
       onresult: ((e: unknown) => void) | null = null; onerror: ((e: unknown) => void) | null = null; onend: (() => void) | null = null;
-      start() { w.__starts += 1; if (w.__mic === "hears") setTimeout(() => { this.onresult?.({ results: [[{ transcript: "hola" }]] }); this.onend?.(); }, 300); }
+      start() { w.__starts += 1; if (w.__mic === "hears") setTimeout(() => { this.onresult?.({ results: [[{ transcript: w.__say }]] }); this.onend?.(); }, 300); }
       abort() { setTimeout(() => { this.onerror?.({ error: "aborted" }); this.onend?.(); }, 10); }
     }
     w.SpeechRecognition = Fake; w.webkitSpeechRecognition = Fake;
@@ -407,4 +407,15 @@ test("Say it: the mic never gets stuck, and tapping it again stops listening", a
   await page.evaluate(() => { (window as unknown as { __mic: string }).__mic = "hears"; });
   await mic.click();
   await expect(page.getByText(/I heard: “hola”/)).toBeVisible();
+
+  // After the words come whole sentences; saying one back (numbers as digits,
+  // as recognisers write them) is judged the same way.
+  await page.getByRole("button", { name: /Next word →|Next →/ }).click();
+  for (let i = 0; i < 6 && !(await page.getByText("💬 Now a whole sentence!").count()); i++) await page.getByRole("button", { name: /Skip this word/ }).click();
+  await expect(page.getByText("💬 Now a whole sentence!")).toBeVisible();
+  await expect(page.getByText(/^Sentence \d \/ 6$/)).toBeVisible();
+  const sentence = (await page.locator(".big-word--sentence").textContent())!;
+  await page.evaluate(s => { (window as unknown as { __say: string }).__say = s.replace(/[¡!¿?.,]/g, ""); }, sentence);
+  await mic.click();
+  await expect(page.getByText("¡Perfecto!")).toBeVisible();
 });

@@ -1165,3 +1165,6 @@ li:last-child > .step .step__rail { display: none; }
   .home-label__say, .home-label__en { font-size: 11pt; }
   .label-sheet--big .home-label img { width: 26mm !important; height: 26mm !important; }
 }
+.big-word--sentence { font-size: clamp(24px, 6.5vw, 34px); line-height: 1.2; max-width: 620px; margin-left: auto; margin-right: auto; }
+.say-sentence-badge { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 900; font-size: 14px; color: var(--text);
+  background: color-mix(in srgb, var(--sun, #ffc93c) 22%, transparent); border: 1px solid color-mix(in srgb, var(--sun, #ffc93c) 55%, transparent); }

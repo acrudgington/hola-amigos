@@ -61,8 +61,22 @@ export const speech = {
 
 // How close are two strings? 0–1 (1 = identical). Ignores case, punctuation
 // and accents so children aren't penalised for the recogniser's spelling.
+// Recognisers often write numbers as digits ("10", "las 10:00"); spell them
+// out so "página diez" still matches.
+const UNITS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince",
+  "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis",
+  "veintisiete", "veintiocho", "veintinueve"];
+const TENS: Record<number, string> = { 3: "treinta", 4: "cuarenta", 5: "cincuenta", 6: "sesenta", 7: "setenta", 8: "ochenta", 9: "noventa" };
+export function numberToSpanish(n: number): string | null {
+  if (!Number.isInteger(n) || n < 0 || n > 100) return null;
+  if (n === 100) return "cien";
+  if (n < 30) return UNITS[n];
+  return TENS[Math.floor(n / 10)] + (n % 10 ? ` y ${UNITS[n % 10]}` : "");
+}
+export const spellNumbers = (s: string) => s.replace(/(\d+):00\b/g, "$1").replace(/\b\d+\b/g, d => numberToSpanish(Number(d)) ?? d);
+
 export function similarity(a: string, b: string): number {
-  const clean = (s: string) => s.toLowerCase().trim()
+  const clean = (s: string) => spellNumbers(s).toLowerCase().trim()
     .replace(/[¿?¡!.,;:…]/g, "")
     .normalize("NFD").replace(/[̀-ͯ]/g, "")
     .replace(/\s+/g, " ");

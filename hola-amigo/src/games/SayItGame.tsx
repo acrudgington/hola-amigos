@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { voice } from "../audio/player.ts";
-import { shuffle } from "../lib/utils.ts";
 import { similarity, speech, type Recognizer } from "../lib/speech.ts";
 import type { Word } from "../content/index.ts";
+import { sayItRounds, type SayItem } from "../domain/sayit.ts";
 import type { GameProps } from "./types.ts";
 import { Button, SpeakButton } from "../components/ui.tsx";
 import { Unsupported } from "./ChoiceGames.tsx";
@@ -15,9 +15,9 @@ const RESULTS: Record<Outcome, { emoji: string; title: string; color: string }> 
   fail: { emoji: "🙉", title: "Let’s try again!", color: "var(--coral-d)" },
 };
 
-// Say the word aloud; the browser's speech recogniser checks it.
-export function SayItGame({ words, onDone, onWord }: GameProps & { words: Word[] }) {
-  const [pool] = useState(() => shuffle(words.slice(0, 8)).slice(0, 6));
+// Say the word (and then whole sentences) aloud; the browser's speech recogniser checks it.
+export function SayItGame({ words, sentences, onDone, onWord }: GameProps & { words: Word[]; sentences?: SayItem[] }) {
+  const [pool] = useState(() => sayItRounds(words, sentences));
   const [idx, setIdx] = useState(0);
   const [phase, setPhase] = useState<"idle" | "listening" | "result">("idle");
   const [heard, setHeard] = useState<string | null>(null);
@@ -39,6 +39,7 @@ export function SayItGame({ words, onDone, onWord }: GameProps & { words: Word[]
   }
   const word = pool[idx];
   if (!word) return null;
+  const isSentence = word.kind === "sentence";
 
   // Tapping the mic opens it straight away (it must happen inside the tap, or
   // Safari won't allow it) and tapping again stops listening. The word itself
@@ -50,16 +51,21 @@ export function SayItGame({ words, onDone, onWord }: GameProps & { words: Word[]
     setPhase("listening");
     const run = ++attempt.current;   // ignore late events from an earlier, cancelled try
     recog.current = speech.listen({
+      timeoutMs: isSentence ? 12000 : 9000,
       onResult: alts => {
         if (run !== attempt.current) return;
-        const best = alts.reduce((b, t) => { const s = similarity(t, word.es); return s > b.s ? { t, s } : b; }, { t: "", s: 0 });
-        const res = best.s >= 0.75 ? "pass" : best.s >= 0.55 ? "close" : "fail";
+        // Start below zero so a completely different answer is still shown as "I heard…".
+        const best = alts.reduce((b, t) => { const s = similarity(t, word.es); return s > b.s ? { t, s } : b; }, { t: "", s: -1 });
+        // Sentences are longer, so a small slip counts for less; be a little kinder.
+        const [pass, close] = isSentence ? [0.7, 0.5] : [0.75, 0.55];
+        const res = best.s >= pass ? "pass" : best.s >= close ? "close" : "fail";
         setHeard(best.t);
         setResult(res);
         setPhase("result");
         const ok = res !== "fail";
         // Only the first scored attempt counts, but retries are encouraged.
-        if (!scored.current) { scored.current = true; if (ok) score.current += 1; onWord?.(word.es, word.en, ok); }
+        // Sentences aren't added to the word review deck.
+        if (!scored.current) { scored.current = true; if (ok) score.current += 1; if (!isSentence) onWord?.(word.es, word.en, ok); }
       },
       onError: e => {
         if (run !== attempt.current) return;
@@ -89,11 +95,19 @@ export function SayItGame({ words, onDone, onWord }: GameProps & { words: Word[]
   const r = result && RESULTS[result];
 
   return <div className="text-center">
-    <div className="counter" style={{ marginBottom: 10 }}>Word {idx + 1} / {pool.length}</div>
+    <div className="counter" style={{ marginBottom: 10 }}>{isSentence ? "Sentence" : "Word"} {idx + 1} / {pool.length}</div>
     <div key={idx} style={{ animation: "bounce-in .4s var(--ease-spring)" }}>
-      <div className="big-emoji"><Art e={word.emoji} size={120} eager /></div>
-      <div className="big-word" style={{ marginTop: 4 }}>{word.es}</div>
-      <div className="say-hint" style={{ marginTop: 6 }}>🗣️ say: <b>{word.say}</b> · <i>{word.en}</i></div>
+      {isSentence
+        ? <>
+          <div className="say-sentence-badge">💬 Now a whole sentence!</div>
+          <div className="big-word big-word--sentence" lang="es" style={{ marginTop: 8 }}>{word.es}</div>
+          <div className="say-hint" style={{ marginTop: 6 }}><i>{word.en}</i></div>
+        </>
+        : <>
+          <div className="big-emoji"><Art e={word.emoji ?? "💬"} size={120} eager /></div>
+          <div className="big-word" lang="es" style={{ marginTop: 4 }}>{word.es}</div>
+          <div className="say-hint" style={{ marginTop: 6 }}>🗣️ say: <b>{word.say}</b> · <i>{word.en}</i></div>
+        </>}
     </div>
     <div className="row row--center" style={{ margin: "14px 0 18px" }}>
       <SpeakButton text={word.es} size={46} label="Listen first" />
@@ -101,9 +115,9 @@ export function SayItGame({ words, onDone, onWord }: GameProps & { words: Word[]
 
     {!r && <>
       <button type="button" className={`mic-btn ${phase === "listening" ? "is-listening" : ""}`} onClick={listen}
-        aria-label={phase === "listening" ? "Listening. Tap to stop" : "Tap and say the word"} aria-pressed={phase === "listening"}>🎤</button>
+        aria-label={phase === "listening" ? "Listening. Tap to stop" : isSentence ? "Tap and say the sentence" : "Tap and say the word"} aria-pressed={phase === "listening"}>🎤</button>
       <p className="say-hint" style={{ marginTop: 14, color: phase === "listening" ? "var(--coral-d)" : undefined }}>
-        {phase === "listening" ? <>I’m listening… say “{word.es}”</> : "Tap the mic and say the word!"}
+        {phase === "listening" ? <>I’m listening… say “{word.es}”</> : isSentence ? "Listen first, then tap the mic and say it all!" : "Tap the mic and say the word!"}
       </p>
     </>}
 
@@ -118,8 +132,8 @@ export function SayItGame({ words, onDone, onWord }: GameProps & { words: Word[]
     <div className="row row--center row--wrap" style={{ gap: 10, marginTop: 18 }}>
       {(result === "fail" || result === "close") && <Button onClick={listen}>🎤 Try again</Button>}
       {(r || err)
-        ? <Button variant="mint" onClick={next}>{idx + 1 < pool.length ? "Next word →" : "Finish 🏆"}</Button>
-        : phase === "idle" && <Button variant="ghost" size="sm" onClick={next}>Skip this word</Button>}
+        ? <Button variant="mint" onClick={next}>{idx + 1 < pool.length ? (pool[idx + 1].kind === "sentence" ? "Next →" : "Next word →") : "Finish 🏆"}</Button>
+        : phase === "idle" && <Button variant="ghost" size="sm" onClick={next}>{isSentence ? "Skip this sentence" : "Skip this word"}</Button>}
     </div>
   </div>;
 }

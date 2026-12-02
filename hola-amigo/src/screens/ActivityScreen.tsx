@@ -18,6 +18,7 @@ import { DragMatch, FlashCards, LearnIntro, MatchGame, OddOneOut } from "../game
 import { SentenceGame } from "../games/SentenceGame.tsx";
 import { StoryReader } from "../games/StoryReader.tsx";
 import { SayItGame } from "../games/SayItGame.tsx";
+import { sayItSentences } from "../domain/sayit.ts";
 import { TalkGame } from "../games/TalkGame.tsx";
 import { Art } from "../components/Art.tsx";
 import { warmupWords } from "../domain/memory.ts";
@@ -94,8 +95,8 @@ export function ActivityScreen({ lesson, type, journey, combo = 0, sessionXp = 0
     dragmatch: () => <DragMatch words={lesson.words} {...common} onDone={finish} />,
     oddone: () => <OddOneOut words={lesson.words} {...common} onDone={finish} />,
     quiz: () => <Quiz words={lesson.words} gaps={lesson.gaps} {...common} onDone={finish} />,
-    sayit: () => <SayItGame words={lesson.words} {...common} onDone={(s, t) => finish(s, t, { micUses: t })} />,
-    talk: () => { const c = conversationFor(lesson.id); return c ? <TalkGame key={lesson.id} conversation={c} onDone={(s, t, m) => finish(s, t, { micUses: m })} /> : <SayItGame words={lesson.words} {...common} onDone={(s, t) => finish(s, t, { micUses: t })} />; },
+    sayit: () => <SayItGame words={lesson.words} sentences={sayItSentences(lesson)} {...common} onDone={(s, t) => finish(s, t, { micUses: t })} />,
+    talk: () => { const c = conversationFor(lesson.id); return c ? <TalkGame key={lesson.id} conversation={c} onDone={(s, t, m) => finish(s, t, { micUses: m })} /> : <SayItGame words={lesson.words} sentences={sayItSentences(lesson)} {...common} onDone={(s, t) => finish(s, t, { micUses: t })} />; },
     build: () => <SentenceGame sentences={lesson.sentences} variant="build" onDone={finish} />,
     wordorder: () => <SentenceGame sentences={lesson.sentences} variant="wordorder" onDone={finish} />,
     story: () => <StoryReader story={lesson.story} onDone={(s, t) => finish(s, t, { storiesRead: 1 })} />,
