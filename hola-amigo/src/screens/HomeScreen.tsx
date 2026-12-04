@@ -211,7 +211,7 @@ export function HomeScreen({ child, progress, onStartLesson, onOpenLesson, onCla
 
   // Phones: the path is the home page. One big "play" card, today's quests in
   // a slim strip, then the path. Stats live on the Me page.
-  if (compact) return <div style={{ paddingTop: 2, position: "relative" }}>
+  if (compact) return <div className="home-layer" style={{ paddingTop: 2 }}>
     <SeasonalDecor />
     <div className="dash-head dash-head--compact">
       <h1 className="h2">{greetingFor(child.name)}</h1>
@@ -225,7 +225,7 @@ export function HomeScreen({ child, progress, onStartLesson, onOpenLesson, onCla
     </div>
   </div>;
 
-  return <div style={{ paddingTop: 4, position: "relative" }}>
+  return <div className="home-layer" style={{ paddingTop: 4 }}>
     <SeasonalDecor />
     <motion.div className="dash-head" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
       <div>

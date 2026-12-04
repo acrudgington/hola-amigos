@@ -1116,7 +1116,10 @@ li:last-child > .step .step__rail { display: none; }
 .phrase-full__en { font-size: 18px; font-weight: 700; color: #5a5a72; margin-top: 8px; }
 
 /* Seasonal decorations and banner */
-.season-decor { position: absolute; inset: -20px 0 auto 0; height: 460px; overflow: hidden; pointer-events: none; z-index: 5; }
+/* Decorations sit behind the cards and text (never over words): the home
+   wrapper makes its own stacking context so z-index -1 stays above the page. */
+.home-layer { position: relative; isolation: isolate; }
+.season-decor { position: absolute; inset: -20px 0 auto 0; height: 460px; overflow: hidden; pointer-events: none; z-index: -1; }
 .season-decor span { position: absolute; top: -30px; opacity: 0.6; filter: drop-shadow(0 2px 4px rgba(0,0,0,.35)); animation-name: season-fall; animation-timing-function: linear; animation-iteration-count: infinite; }
 .season-decor--halloween span { animation-name: season-drift; }
 @keyframes season-fall { from { transform: translate(0, -30px) rotate(0); } to { transform: translate(30px, 440px) rotate(200deg); } }
