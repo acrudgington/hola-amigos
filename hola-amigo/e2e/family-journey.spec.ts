@@ -363,7 +363,15 @@ test("Say it: the mic never gets stuck, and tapping it again stops listening", a
     class Fake {
       lang = ""; continuous = false; interimResults = false; maxAlternatives = 1;
       onresult: ((e: unknown) => void) | null = null; onerror: ((e: unknown) => void) | null = null; onend: (() => void) | null = null;
-      start() { w.__starts += 1; if (w.__mic === "hears") setTimeout(() => { this.onresult?.({ results: [[{ transcript: w.__say }]] }); this.onend?.(); }, 300); }
+      onaudiostart: (() => void) | null = null;
+      start() {
+        w.__starts += 1;
+        setTimeout(() => this.onaudiostart?.(), 50);   // the mic opens
+        if (w.__mic === "hears") setTimeout(() => { this.onresult?.({ results: [[{ transcript: w.__say }]] }); this.onend?.(); }, 300);
+        // Safari on iPhone: the words arrive as interim results and no final result ever comes.
+        if (w.__mic === "safari") setTimeout(() => this.onresult?.({ results: [Object.assign([{ transcript: w.__say }], { isFinal: false })] }), 300);
+      }
+      stop() { /* Safari often ignores this too */ }
       abort() { setTimeout(() => { this.onerror?.({ error: "aborted" }); this.onend?.(); }, 10); }
     }
     w.SpeechRecognition = Fake; w.webkitSpeechRecognition = Fake;
@@ -403,10 +411,13 @@ test("Say it: the mic never gets stuck, and tapping it again stops listening", a
   await expect(mic).toHaveAttribute("aria-pressed", "false");
   expect(await page.evaluate(() => (window as unknown as { __starts: number }).__starts)).toBe(2);
 
-  // Skip to the word "Hola" isn't guaranteed, so just check a heard answer is judged.
-  await page.evaluate(() => { (window as unknown as { __mic: string }).__mic = "hears"; });
+  // The reported bug: the child speaks, the browser (Safari) hears it but never
+  // sends a final result. The game must still answer with what it heard.
+  // (Which word is showing isn't guaranteed, so just check the answer is judged.)
+  await page.evaluate(() => { (window as unknown as { __mic: string }).__mic = "safari"; });
   await mic.click();
-  await expect(page.getByText(/I heard: “hola”/)).toBeVisible();
+  await expect(page.getByText(/I heard: “hola”/)).toBeVisible({ timeout: 6_000 });
+  await page.evaluate(() => { (window as unknown as { __mic: string }).__mic = "hears"; });
 
   // After the words come whole sentences; saying one back (numbers as digits,
   // as recognisers write them) is judged the same way.
