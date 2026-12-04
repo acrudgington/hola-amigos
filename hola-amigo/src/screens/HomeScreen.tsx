@@ -2,14 +2,15 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { LESSONS, WORLDS, isMilestone, lessonsInWorld, worldOf, type Lesson, type World } from "../content/index.ts";
-import { getDaily, learnedUpTo, levelInfo, liveStreak, sumStars, weekXP, type Progress } from "../domain/progress.ts";
+import { getDaily, hasStarted, learnedUpTo, levelInfo, liveStreak, sumStars, weekXP, type Progress } from "../domain/progress.ts";
 import type { MissionStep } from "../lib/mission.ts";
 import type { Child } from "../services/index.ts";
 import { darken } from "../lib/utils.ts";
 import { Stars } from "../components/ui.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { WorldScene } from "../components/WorldScene.tsx";
-import { ActivityFeed, AgentPanel, KpiTile, MasteryCard, QuestsCard, WeeklyChart } from "../components/Widgets.tsx";
+import { ActivityFeed, KpiTile, MasteryCard, StarterCard, TodayCard, WeeklyChart } from "../components/Widgets.tsx";
+import { COMPACT_QUERY, useMediaQuery } from "../lib/useMediaQuery.ts";
 import { packProgress, visiblePacks } from "../domain/packs.ts";
 import { Art } from "../components/Art.tsx";
 import { SeasonBanner, SeasonalDecor } from "../components/SeasonalDecor.tsx";
@@ -22,16 +23,16 @@ function greetingFor(name: string) {
   return h < 12 ? `¡Buenos días, ${name}!` : h < 19 ? `¡Buenas tardes, ${name}!` : `¡Buenas noches, ${name}!`;
 }
 
-function NextCard({ lesson, label, onClick }: { lesson: Lesson; label: string; onClick: () => void }) {
+function NextCard({ lesson, label, onClick, compact = false }: { lesson: Lesson; label: string; onClick: () => void; compact?: boolean }) {
   const world = worldOf(lesson.id);
   const c = world?.color || "#7C6CF2";
-  return <motion.button type="button" className="next-card" onClick={onClick} style={{ "--c1": c, "--edge-c": darken(c, 0.68) }}
+  return <motion.button type="button" className={`next-card ${compact ? "next-card--compact" : ""}`} onClick={onClick} style={{ "--c1": c, "--edge-c": darken(c, 0.68) }}
     initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE, delay: 0.05 }} whileHover={{ y: -3 }}>
     <div className="next-card__scene">{world && <WorldScene world={world} height={110} />}</div>
     <div className="next-card__top"><span className="next-card__tag">{label}</span></div>
     <div className="row" style={{ position: "relative", gap: 14 }}>
       <motion.div className="next-card__emoji" aria-hidden="true" animate={{ rotate: [0, -6, 6, 0], y: [0, -3, 0] }} transition={{ duration: 2.6, repeat: Infinity, repeatDelay: 1.2 }}>
-        <Art e={isMilestone(lesson.id) ? "🏆" : lesson.emoji} size={78} eager still />
+        <Art e={isMilestone(lesson.id) ? "🏆" : lesson.emoji} size={compact ? 58 : 78} eager still />
       </motion.div>
       <div className="grow">
         <div className="display" style={{ fontSize: 28 }}>{lesson.title}</div>
@@ -200,7 +201,29 @@ export function HomeScreen({ child, progress, onStartLesson, onOpenLesson, onCla
   const streak = liveStreak(progress);
   const info = levelInfo(progress.xp);
   const label = allDone ? `ALL ${LESSONS.length} DONE · PLAY AGAIN` : done === 0 ? "START YOUR ADVENTURE" : `UP NEXT · LESSON ${current.id}`;
+  const compact = useMediaQuery(COMPACT_QUERY);
+  const started = hasStarted(progress);
   const dateStr = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+
+  const startOrOpen = (l: Lesson) => (stars[l.id] ? onOpenLesson(l) : onStartLesson(l));
+  const journey = <Journey stars={stars} unlockedUpTo={unlockedUpTo} currentId={allDone ? null : current.id} onStart={startOrOpen} />;
+  const nextCard = <NextCard lesson={current} label={label} onClick={() => onStartLesson(current)} compact={compact} />;
+
+  // Phones: the path is the home page. One big "play" card, today's quests in
+  // a slim strip, then the path. Stats live on the Me page.
+  if (compact) return <div style={{ paddingTop: 2, position: "relative" }}>
+    <SeasonalDecor />
+    <div className="dash-head dash-head--compact">
+      <h1 className="h2">{greetingFor(child.name)}</h1>
+    </div>
+    <div className="stack" style={{ "--gap": "12px" }}>
+      {nextCard}
+      <TodayCard progress={progress} onAction={onMission} onClaim={onClaim} compact />
+      <SeasonBanner progress={progress} onOpen={onPack} compact />
+      {journey}
+      <PacksRow progress={progress} onPack={onPack} />
+    </div>
+  </div>;
 
   return <div style={{ paddingTop: 4, position: "relative" }}>
     <SeasonalDecor />
@@ -215,26 +238,29 @@ export function HomeScreen({ child, progress, onStartLesson, onOpenLesson, onCla
     </motion.div>
 
     <div className="bento">
-      <div className="l-7"><AgentPanel progress={progress} onAction={onMission} /></div>
-      <div className="l-5"><NextCard lesson={current} label={label} onClick={() => onStartLesson(current)} /></div>
+      <div className="l-7">{nextCard}</div>
+      <div className="l-5"><TodayCard progress={progress} onAction={onMission} onClaim={onClaim} /></div>
 
       <div className="l-12"><SeasonBanner progress={progress} onOpen={onPack} /></div>
       <div className="l-12"><PacksRow progress={progress} onPack={onPack} /></div>
 
-      <div className="xs-6 l-3"><KpiTile icon="bolt" art="⚡" color="var(--gold)" label="XP today" value={today} sub={`${week.reduce((a, d) => a + d.xp, 0)} XP this week`} spark={week.map(d => d.xp)} delay={0.05} /></div>
-      <div className="xs-6 l-3"><KpiTile icon="flame" art="🔥" color="var(--fire)" label="Day streak" value={streak} sub={`Best combo: ${progress.bestCombo || 0} in a row`} delay={0.1}
-        footer={<div className="kpi-week">{week.map((d, i) => <span key={d.key} className={`${d.xp ? "on" : ""} ${i === 6 ? "today" : ""}`} title={`${d.date.toLocaleDateString(undefined, { weekday: "long" })}: ${d.xp} XP`} />)}</div>} /></div>
-      <div className="xs-6 l-3"><KpiTile icon="brain" art="🧠" color="var(--luna)" label="Words met" value={words.length} sub={`${strong} strong · ${daily.count}/${daily.goal} activities today`} delay={0.15}
-        footer={<div className="kpi-meter"><div style={{ width: `${words.length ? (strong / words.length) * 100 : 0}%`, background: "var(--luna)" }} /></div>} /></div>
-      <div className="xs-6 l-3"><KpiTile icon="star" art="⭐" color="var(--sun)" label="Stars" value={sumStars(progress)} sub={`of ${LESSONS.length * 3} · ${Object.keys(stars).length} lessons done`} delay={0.2}
-        footer={<div className="kpi-meter"><div style={{ width: `${(sumStars(progress) / (LESSONS.length * 3)) * 100}%`, background: "var(--sun)" }} /></div>} /></div>
+      {started && <>
+        <div className="xs-6 l-3"><KpiTile icon="bolt" art="⚡" color="var(--gold)" label="XP today" value={today} sub={today ? `${week.reduce((a, d) => a + d.xp, 0)} XP this week` : "Any activity earns XP"} spark={week.map(d => d.xp)} delay={0.05} /></div>
+        <div className="xs-6 l-3"><KpiTile icon="flame" art="🔥" color="var(--fire)" label="Day streak" value={streak} sub={streak ? `Best combo: ${progress.bestCombo || 0} in a row` : "Play today to start one!"} delay={0.1}
+          footer={<div className="kpi-week">{week.map((d, i) => <span key={d.key} className={`${d.xp ? "on" : ""} ${i === 6 ? "today" : ""}`} title={`${d.date.toLocaleDateString(undefined, { weekday: "long" })}: ${d.xp} XP`} />)}</div>} /></div>
+        <div className="xs-6 l-3"><KpiTile icon="brain" art="🧠" color="var(--luna)" label="Words met" value={words.length} sub={`${strong} strong · ${daily.count}/${daily.goal} activities today`} delay={0.15}
+          footer={<div className="kpi-meter"><div style={{ width: `${words.length ? (strong / words.length) * 100 : 0}%`, background: "var(--luna)" }} /></div>} /></div>
+        <div className="xs-6 l-3"><KpiTile icon="star" art="⭐" color="var(--sun)" label="Stars" value={sumStars(progress)} sub={`of ${LESSONS.length * 3} · ${Object.keys(stars).length} lessons done`} delay={0.2}
+          footer={<div className="kpi-meter"><div style={{ width: `${(sumStars(progress) / (LESSONS.length * 3)) * 100}%`, background: "var(--sun)" }} /></div>} /></div>
+      </>}
 
-      <div className="l-8"><Journey stars={stars} unlockedUpTo={unlockedUpTo} currentId={allDone ? null : current.id} onStart={l => (stars[l.id] ? onOpenLesson(l) : onStartLesson(l))} /></div>
+      <div className="l-8">{journey}</div>
       <div className="l-4 bento-col bento-col--split">
-        <QuestsCard progress={progress} onClaim={onClaim} />
-        <ActivityFeed progress={progress} />
-        <WeeklyChart progress={progress} />
-        <MasteryCard progress={progress} />
+        {started ? <>
+          <ActivityFeed progress={progress} />
+          <WeeklyChart progress={progress} />
+          <MasteryCard progress={progress} />
+        </> : <StarterCard name={child.name} onPlay={() => onStartLesson(current)} />}
       </div>
     </div>
   </div>;

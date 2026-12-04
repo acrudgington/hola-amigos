@@ -1168,3 +1168,42 @@ li:last-child > .step .step__rail { display: none; }
 .big-word--sentence { font-size: clamp(24px, 6.5vw, 34px); line-height: 1.2; max-width: 620px; margin-left: auto; margin-right: auto; }
 .say-sentence-badge { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 900; font-size: 14px; color: var(--text);
   background: color-mix(in srgb, var(--sun, #ffc93c) 22%, transparent); border: 1px solid color-mix(in srgb, var(--sun, #ffc93c) 55%, transparent); }
+
+/* Trophy shelf: next to win + compact locked list */
+.next-badge { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+.next-badge__emoji { flex: none; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 16px; background: color-mix(in srgb, var(--sun, #ffc93c) 14%, transparent); }
+.next-badge__name { font-weight: 900; }
+.next-badge__count { font-family: var(--font-display); font-weight: 700; font-size: 22px; white-space: nowrap; }
+.next-badge__count span { font-size: 14px; color: var(--muted); }
+.locked-badges { gap: 8px; }
+.locked-badge { text-align: center; padding: 10px 6px; border-radius: 14px; border: 1px dashed var(--line, rgba(255,255,255,.14)); opacity: .75; }
+.locked-badge img { filter: grayscale(1); opacity: .6; }
+.locked-badge__name { font-size: 12px; font-weight: 900; margin-top: 4px; line-height: 1.15; }
+.locked-badge__desc { font-size: 10.5px; color: var(--muted); font-weight: 700; line-height: 1.2; margin-top: 2px; }
+
+/* Home: Today card, compact quest strip, starter card, empty states */
+.today { display: flex; flex-direction: column; gap: 12px; }
+.today__chest { flex: none; }
+.today__mix { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 16px; cursor: pointer; font: inherit; color: var(--text); text-align: left;
+  background: color-mix(in srgb, var(--luna, #7C6CF2) 12%, transparent); border: 1px solid color-mix(in srgb, var(--luna, #7C6CF2) 35%, transparent); }
+.today__mix.is-done { opacity: .7; }
+.today__mix-icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 12px; background: var(--glass-2, rgba(255,255,255,.06)); }
+.today__list { display: flex; flex-direction: column; }
+.today--compact { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; }
+.today__quests { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.today__quest { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.today__quest-label { font-size: 10.5px; font-weight: 800; line-height: 1.15; color: var(--text-2); }
+.today__quest.is-done .today__quest-label { color: var(--mint-d, #2EC27E); }
+.quest-ring { position: relative; width: 44px; height: 44px; display: inline-grid; place-items: center; }
+.quest-ring svg { position: absolute; inset: 0; }
+.quest-ring__in { position: relative; display: grid; place-items: center; color: var(--mint-d, #2EC27E); }
+.dash-head--compact { margin: 2px 0 10px; }
+.season-banner--compact { padding: 8px 12px; gap: 10px; border-radius: 16px; }
+.season-banner--compact .season-banner__es { display: inline; font-size: 17px; }
+.season-banner--compact .season-banner__en { display: inline; font-size: 12px; }
+.starter { display: flex; flex-direction: column; gap: 12px; }
+.starter__tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.starter__tips li { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14px; }
+.empty-note { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.next-card--compact .next-card__words { display: none; }
+.next-card--compact .display { font-size: 24px !important; }

@@ -62,14 +62,14 @@ test("sign up → add a child → play lesson 1 → progress is saved", async ({
   await page.locator(".profile-tile").first().click();
   await page.getByRole("button", { name: /new to Spanish/ }).click();   // placement offer for a new learner
 
-  await expect(page.getByText(/Sol · study buddy/)).toBeVisible();
+  await expect(page.locator(".next-card")).toBeVisible();
   await page.locator(".next-card").click();
   await playThrough(page);
   await expect(page.getByText("Lesson complete!")).toBeVisible();
 
   await page.getByRole("button", { name: "Back to the map" }).click();
   await page.reload();
-  await expect(page.getByText(/Sol · study buddy/)).toBeVisible();
+  await expect(page.locator(".next-card")).toBeVisible();
 
   const saved = await page.evaluate(() => {
     const key = Object.keys(localStorage).find(k => k.startsWith("hola_progress_"))!;
@@ -157,7 +157,7 @@ test("an A2 lesson (101) plays from start to finish", async ({ page }) => {
   await page.getByRole("button", { name: "Add ✓" }).click();
   await page.locator(".profile-tile").first().click();
   await page.getByRole("button", { name: /new to Spanish/ }).click();
-  await expect(page.getByText(/Sol · study buddy/)).toBeVisible();
+  await expect(page.locator(".next-card")).toBeVisible();
 
   // Pretend the placement check put Mia past the first 100 lessons. Instructions
   // aren't read aloud here (a grown-up setting), which keeps this long lesson quick.
@@ -193,7 +193,7 @@ test("Let's talk: a full conversation, then chat cards in Learn together", async
   await page.getByRole("button", { name: /new to Spanish/ }).click();
 
   // Pretend lesson 1 is done, then practise its conversation on its own.
-  await expect(page.getByText(/Sol · study buddy/)).toBeVisible();
+  await expect(page.locator(".next-card")).toBeVisible();
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find(k => k.startsWith("hola_progress_"))!;
     const p = JSON.parse(localStorage.getItem(key)!);
@@ -279,7 +279,7 @@ test("grown-ups can start a child again and find account deletion", async ({ pag
   await page.getByRole("button", { name: "Add ✓" }).click();
   await page.locator(".profile-tile").first().click();
   await page.getByRole("button", { name: /new to Spanish/ }).click();
-  await expect(page.getByText(/Sol · study buddy/)).toBeVisible();
+  await expect(page.locator(".next-card")).toBeVisible();
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find(k => k.startsWith("hola_progress_"))!;
     const p = JSON.parse(localStorage.getItem(key)!);
@@ -380,7 +380,7 @@ test("Say it: the mic never gets stuck, and tapping it again stops listening", a
   await page.getByRole("button", { name: "Add ✓" }).click();
   await page.locator(".profile-tile").first().click();
   await page.getByRole("button", { name: /new to Spanish/ }).click();
-  await expect(page.getByText(/Sol · study buddy/)).toBeVisible();
+  await expect(page.locator(".next-card")).toBeVisible();
   // Lesson 1 already played once, so its page (with single games) opens from the map.
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find(k => k.startsWith("hola_progress_"))!;

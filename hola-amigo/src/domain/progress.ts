@@ -79,6 +79,11 @@ export const learnedUpTo = (p: Pick<Progress, "stars" | "placedUpTo">) => Math.m
 // The furthest lesson they can open (one past what they've learned).
 export const unlockedUpTo = (p: Pick<Progress, "stars" | "placedUpTo">, total = Number.MAX_SAFE_INTEGER) => Math.min(total, learnedUpTo(p) + 1);
 // A brand-new learner: nothing played and not yet asked about placement.
+// Has this learner done anything yet? Until they have, dashboards show a
+// friendly start card instead of a wall of zeros.
+export const hasStarted = (p: Progress) =>
+  (p.xp || 0) > 0 || Object.keys(p.stars || {}).length > 0 || Object.keys(p.packStars || {}).length > 0 || Object.keys(p.wordMemory || {}).length > 0;
+
 export const isFreshLearner = (p: Progress) => !countLessons(p) && !Object.keys(p.wordMemory || {}).length && !p.placementOffered && !p.placement;
 
 import { BEFORE_TRACKING, stampGoals } from "./goals.ts";

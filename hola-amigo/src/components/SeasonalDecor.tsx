@@ -29,11 +29,16 @@ export function SeasonalDecor() {
   </div>;
 }
 
-export function SeasonBanner({ progress, onOpen }: { progress: Progress; onOpen: (id: string) => void }) {
+export function SeasonBanner({ progress, onOpen, compact = false }: { progress: Progress; onOpen: (id: string) => void; compact?: boolean }) {
   const season = activeSeason();
   if (!season) return null;
   const g = GREETING[season.id] ?? { es: season.title, en: season.en };
   const pr = packProgress(progress, season);
+  if (compact) return <button type="button" className="season-banner season-banner--compact" style={{ "--pc": season.color }} onClick={() => onOpen(season.id)}>
+    <Art e={season.emoji} size={32} eager />
+    <span className="grow"><span className="season-banner__es" lang="es">{g.es}</span> <span className="season-banner__en">{pr.done}/{pr.total} done</span></span>
+    <span className="season-banner__go">Play →</span>
+  </button>;
   return <button type="button" className="season-banner" style={{ "--pc": season.color }} onClick={() => onOpen(season.id)}>
     <Art e={season.emoji} size={52} eager />
     <span className="grow">

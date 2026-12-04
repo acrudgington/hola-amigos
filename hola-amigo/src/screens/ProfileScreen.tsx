@@ -1,9 +1,9 @@
 import { motion } from "framer-motion";
 import { LESSONS } from "../content/index.ts";
-import { countLessons, levelInfo, levelTitle, liveStreak, sumStars, type Progress } from "../domain/progress.ts";
+import { countLessons, hasStarted, levelInfo, levelTitle, liveStreak, sumStars, type Progress } from "../domain/progress.ts";
 import type { Child, Parent } from "../services/index.ts";
 import { Button, Card, ProgressBar } from "../components/ui.tsx";
-import { AnimatedNumber, LevelRing, MasteryCard, StreakCard, WeeklyChart } from "../components/Widgets.tsx";
+import { ActivityFeed, AnimatedNumber, LevelRing, MasteryCard, StarterCard, StreakCard, WeeklyChart } from "../components/Widgets.tsx";
 import { Art } from "../components/Art.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { UNITS, WORLDS } from "../content/index.ts";
@@ -23,6 +23,7 @@ export function ProfileScreen({ child, parent, progress, onTrophies, onSwitchChi
   const info = levelInfo(progress.xp);
   const achieved = achievedGoals(progress);
   const totalGoals = UNITS.reduce((n, u) => n + u.goals.length, 0);
+  const started = hasStarted(progress);
   const stats = [
     { v: sumStars(progress), l: "Stars", e: "⭐", c: "var(--sun)" },
     { v: lessons, l: "Lessons", e: "📚", c: "var(--mint)" },
@@ -53,19 +54,21 @@ export function ProfileScreen({ child, parent, progress, onTrophies, onSwitchChi
       </div>
     </Card>
 
-    <div className="grid-3">
+    {!started && <StarterCard name={child.name} />}
+    {started && <div className="grid-3">
       {stats.map((s, i) => <motion.div key={s.l} className="stat" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
         <div style={{ fontSize: 22 }} aria-hidden="true">{s.e}</div>
         <div className="stat__value" style={{ color: s.c, marginTop: 4 }}><AnimatedNumber value={s.v} /></div>
         <div className="stat__label">{s.l}</div>
       </motion.div>)}
-    </div>
+    </div>}
 
-    <div className="rail-inline stack" style={{ "--gap": "16px" }}>
+    {started && <div className="rail-inline stack" style={{ "--gap": "16px" }}>
       <WeeklyChart progress={progress} />
       <StreakCard progress={progress} />
       <MasteryCard progress={progress} />
-    </div>
+      <ActivityFeed progress={progress} />
+    </div>}
 
     <div className="grid-2">
       <Button variant="luna" block onClick={onTrophies}>🏆 Trophies</Button>

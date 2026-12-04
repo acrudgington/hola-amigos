@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { BADGES, OUTFITS, RARITY, STICKERS } from "../domain/rewards.ts";
+import { BADGES, OUTFITS, RARITY, STICKERS, nextBadges } from "../domain/rewards.ts";
 import type { Progress } from "../domain/progress.ts";
 import { darken } from "../lib/utils.ts";
-import { Card, Segmented } from "../components/ui.tsx";
+import { Button, Card, Segmented } from "../components/ui.tsx";
 import { Luna, Sol } from "../components/Mascots.tsx";
 import { Art } from "../components/Art.tsx";
 
@@ -15,7 +15,11 @@ export function TrophyScreen({ progress, onEquip }: { progress: Progress; onEqui
   const stickers = new Set(progress.stickers || []);
   const outfits = new Set([...(progress.outfits || []), "none"]);
   const current = { sol: progress.solOutfit || "none", luna: progress.lunaOutfit || "none" };
-  const sortedBadges = [...BADGES].sort((a, b) => Number(badges.has(b.id)) - Number(badges.has(a.id)));
+  const earned = BADGES.filter(b => badges.has(b.id));
+  const next = nextBadges(progress, 3);
+  const nextIds = new Set(next.map(n => n.badge.id));
+  const locked = BADGES.filter(b => !badges.has(b.id) && !nextIds.has(b.id));
+  const [showAll, setShowAll] = useState(false);
 
   return <div>
     <div>
@@ -27,16 +31,44 @@ export function TrophyScreen({ progress, onEquip }: { progress: Progress; onEqui
 
       {tab === "badges" && <>
         <p className="small muted text-center" style={{ marginBottom: 14 }}>{badges.size} of {BADGES.length} badges earned</p>
-        <div className="grid-2">
-          {sortedBadges.map(b => {
-            const has = badges.has(b.id);
-            return <Card key={b.id} pad={false} className={`trophy ${has ? "trophy--earned" : "trophy--locked"}`}>
+        {next.length > 0 && <section className="next-badges" aria-labelledby="next-badges-title">
+          <h2 id="next-badges-title" className="eyebrow" style={{ marginBottom: 8 }}>🎯 Next to win</h2>
+          <div className="stack" style={{ "--gap": "10px" }}>
+            {next.map(({ badge: b, value, goal }) => <Card key={b.id} className="next-badge">
+              <div className="next-badge__emoji"><Art e={b.emoji} size={44} /></div>
+              <div className="grow">
+                <div className="next-badge__name">{b.name}</div>
+                <div className="tiny muted">{b.desc}</div>
+                <div className="progress progress--thin" style={{ marginTop: 8 }} role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={value} aria-label={`${b.name}: ${value} of ${goal}`}>
+                  <div className="progress__fill" style={{ width: `${(value / goal) * 100}%`, "--fill": "var(--sun)" }} />
+                </div>
+              </div>
+              <div className="next-badge__count">{value}<span>/{goal}</span></div>
+            </Card>)}
+          </div>
+        </section>}
+        {earned.length > 0 && <>
+          <h2 className="eyebrow" style={{ margin: "20px 0 8px" }}>🏆 Earned</h2>
+          <div className="grid-2">
+            {earned.map(b => <Card key={b.id} pad={false} className="trophy trophy--earned">
               <div className="trophy__emoji"><Art e={b.emoji} size={48} /></div>
-              <div className="trophy__name">{has ? b.name : `🔒 ${b.name}`}</div>
+              <div className="trophy__name">{b.name}</div>
               <div className="trophy__desc">{b.desc}</div>
-            </Card>;
-          })}
+            </Card>)}
+          </div>
+        </>}
+        <div className="text-center" style={{ marginTop: 18 }}>
+          <Button variant="ghost" size="sm" onClick={() => setShowAll(v => !v)} aria-expanded={showAll}>
+            {showAll ? "Hide the locked badges ▲" : `See all ${locked.length} badges still to win ▼`}
+          </Button>
         </div>
+        {showAll && <div className="grid-3 locked-badges" style={{ marginTop: 12 }}>
+          {locked.map(b => <div key={b.id} className="locked-badge" title={b.desc}>
+            <Art e={b.emoji} size={30} still />
+            <div className="locked-badge__name">{b.name}</div>
+            <div className="locked-badge__desc">{b.desc}</div>
+          </div>)}
+        </div>}
       </>}
 
       {tab === "stickers" && <>
